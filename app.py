@@ -271,7 +271,7 @@ else:
         st.rerun()
 
     # --- DEFINICIÓN DE PESTAÑAS ---
-    tab1, tab2, tab3, tab4, tab5 = st.tabs(["✍️ Mis Apuestas", "📊 Clasificación", "🏆 Mundial", "⚙️ Admin", "🔍 El Muro"])
+    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["✍️ Mis Apuestas", "📊 Clasificación", "🏆 Mundial", "⚙️ Admin", "🔍 El Muro", "⚔️ Duelo 1 vs 1"])
 
     with tab1:
         st.header(f"✍️ Predicciones - {gp_sel}")
@@ -628,3 +628,208 @@ else:
             )
         else:
             st.info("Todavía no hay apuestas registradas para este Gran Premio.")
+
+    with tab6:
+        st.header("⚔️ Duelo Final de Temporada: 1 vs 1")
+
+        # Detectar automáticamente los usuarios que enviaron predicciones del Mundial
+        jugadores_mundial = df_temp['Usuario'].unique().tolist() if not df_temp.empty else []
+
+        if df_r_mundial.empty:
+            st.info("📢 Aún no se han publicado los resultados finales en 'ResultadosMundial'. Pídele al Admin que los cargue en la pestaña ⚙️ Admin > 🌎 Mundial Final.")
+        elif len(jugadores_mundial) < 2:
+            st.warning(f"⚠️ Se necesitan al menos 2 participantes con predicciones guardadas en 'Temporada' (actualmente hay {len(jugadores_mundial)}).")
+        else:
+            # Si hubiera más de 2 en un futuro, permitimos elegir; si son 2, los carga directos
+            if len(jugadores_mundial) == 2:
+                j1, j2 = jugadores_mundial[0], jugadores_mundial[1]
+            else:
+                c_sel1, c_sel2 = st.columns(2)
+                j1 = c_sel1.selectbox("Jugador 1", jugadores_mundial, index=0)
+                j2 = c_sel2.selectbox("Jugador 2", jugadores_mundial, index=1)
+
+            # --- FUNCIÓN AUXILIAR DE ANÁLISIS ---
+            def analizar_categoria(prefijo, total_items, es_piloto=True):
+                # Mapas: {Nombre: Posición_Real (int)}
+                real_df = df_r_mundial[df_r_mundial['Variable'].str.startswith(prefijo)].copy()
+                real_df['Pos'] = real_df['Variable'].str[1:].astype(int)
+                mapa_real = dict(zip(real_df['Valor'], real_df['Pos']))
+
+                def get_mapa_user(usuario):
+                    u_df = df_temp[(df_temp['Usuario'] == usuario) & (df_temp['Variable'].str.startswith(prefijo))].copy()
+                    u_df['Pos'] = u_df['Variable'].str[1:].astype(int)
+                    return dict(zip(u_df['Valor'], u_df['Pos']))
+
+                mapa_j1 = get_mapa_user(j1)
+                mapa_j2 = get_mapa_user(j2)
+
+                filas = []
+                # Ordenamos por la clasificación real (1º a 22º / 1º a 11º)
+                for entidad, pos_real in sorted(mapa_real.items(), key=lambda x: x[1]):
+                    p1 = mapa_j1.get(entidad, None)
+                    p2 = mapa_j2.get(entidad, None)
+
+                    # Desviación con signo (+ significa que quedó mejor de lo predicho; - que decepcionó)
+                    diff1 = (p1 - pos_real) if p1 is not None else 0
+                    diff2 = (p2 - pos_real) if p2 is not None else 0
+                    abs1, abs2 = abs(diff1), abs(diff2)
+
+                    if abs1 < abs2:
+                        ganador_fila = f"🏅 {j1}"
+                    elif abs2 < abs1:
+                        ganador_fila = f"🏅 {j2}"
+                    else:
+                        ganador_fila = "🤝 Empate"
+
+                    emoji = EQUIPOS_DATA[PILOTO_A_EQUIPO[entidad]]['emoji'] if es_piloto and entidad in PILOTO_A_EQUIPO else (
+                            EQUIPOS_DATA[entidad]['emoji'] if not es_piloto and entidad in EQUIPOS_DATA else "")
+
+                    filas.append({
+                        "PosReal": pos_real,
+                        "Entidad": f"{emoji} {entidad}",
+                        "NombreLimpio": entidad,
+                        "Pred_J1": p1,
+                        "Diff_J1": diff1,
+                        "Abs_J1": abs1,
+                        "Pred_J2": p2,
+                        "Diff_J2": diff2,
+                        "Abs_J2": abs2,
+                        "Duelo": ganador_fila
+                    })
+                return pd.DataFrame(filas)
+
+            df_comp_pilotos = analizar_categoria("P", 22, es_piloto=True)
+            df_comp_equipos = analizar_categoria("E", 11, es_piloto=False)
+            df_todo = pd.concat([df_comp_pilotos, df_comp_equipos], ignore_index=True)
+
+            # --- 1. MARCADOR GLOBAL: PUNTOS VS PRECISIÓN ---
+            pts_j1 = calcular_puntos_mundial(df_temp[df_temp['Usuario'] == j1], df_r_mundial)
+            pts_j2 = calcular_puntos_mundial(df_temp[df_temp['Usuario'] == j2], df_r_mundial)
+
+            err_tot_j1 = int(df_comp_pilotos['Abs_J1'].sum())
+            err_tot_j2 = int(df_comp_pilotos['Abs_J2'].sum())
+            mae_j1 = df_comp_pilotos['Abs_J1'].mean()
+            mae_j2 = df_comp_pilotos['Abs_J2'].mean()
+
+            plenos_j1 = int((df_todo['Abs_J1'] == 0).sum())
+            plenos_j2 = int((df_todo['Abs_J2'] == 0).sum())
+
+            duelos_j1 = int((df_todo['Duelo'] == f"🏅 {j1}").sum())
+            duelos_j2 = int((df_todo['Duelo'] == f"🏅 {j2}").sum())
+            empates = int((df_todo['Duelo'] == "🤝 Empate").sum())
+
+            st.subheader("📊 El Marcador del Duelo")
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric(f"Puntos Oficiales ({j1} vs {j2})", f"{int(pts_j1)} vs {int(pts_j2)}",
+                      delta=f"Gana {j1 if pts_j1 > pts_j2 else j2}" if pts_j1 != pts_j2 else "Empate")
+            m2.metric("Desviación Media (Pilotos)", f"{mae_j1:.2f} vs {mae_j2:.2f} pos",
+                      delta=f"Más preciso: {j1 if mae_j1 < mae_j2 else j2}", delta_color="normal")
+            m3.metric("Plenos Exactos (0 error)", f"{plenos_j1} vs {plenos_j2}",
+                      delta=f"De {len(df_todo)} predicciones")
+            m4.metric("Cara a Cara (33 filas)", f"{duelos_j1} - {duelos_j2}",
+                      delta=f"{empates} empates")
+
+            st.divider()
+
+            # --- 2. TARJETAS DE SALSEO: VISIONARIO, PATINAZO Y ESCUDERÍA FAVORITA ---
+            st.subheader("🎭 Premios del Duelo")
+
+            # Mayor patinazo de cada uno
+            peor_j1 = df_comp_pilotos.loc[df_comp_pilotos['Abs_J1'].idxmax()]
+            peor_j2 = df_comp_pilotos.loc[df_comp_pilotos['Abs_J2'].idxmax()]
+
+            # Mayor golpe de efecto (donde uno estuvo a <=1 puesto y le sacó más ventaja al otro)
+            df_comp_pilotos['Ventaja_J1'] = df_comp_pilotos['Abs_J2'] - df_comp_pilotos['Abs_J1']
+            df_comp_pilotos['Ventaja_J2'] = df_comp_pilotos['Abs_J1'] - df_comp_pilotos['Abs_J2']
+            vis_j1 = df_comp_pilotos.loc[df_comp_pilotos['Ventaja_J1'].idxmax()]
+            vis_j2 = df_comp_pilotos.loc[df_comp_pilotos['Ventaja_J2'].idxmax()]
+
+            c_p1, c_p2, c_p3 = st.columns(3)
+
+            with c_p1:
+                st.markdown(f"""
+                <div style="background:#15151e; padding:15px; border-radius:8px; border-top:4px solid #00ff00;">
+                    <h4 style="margin:0; color:#00ff00;">🔮 Golpe Maestro</h4>
+                    <p style="font-size:0.9em; margin-top:10px;"><b>{j1} con {vis_j1['Entidad']}:</b><br>
+                    Lo puso <b>{vis_j1['Pred_J1']}º</b> (Real: {vis_j1['PosReal']}º), mientras {j2} lo puso {vis_j1['Pred_J2']}º.</p>
+                    <hr style="border-color:#333;">
+                    <p style="font-size:0.9em; margin:0;"><b>{j2} con {vis_j2['Entidad']}:</b><br>
+                    Lo puso <b>{vis_j2['Pred_J2']}º</b> (Real: {vis_j2['PosReal']}º), mientras {j1} lo puso {vis_j2['Pred_J1']}º.</p>
+                </div>
+                """, unsafe_allow_html=True)
+
+            with c_p2:
+                st.markdown(f"""
+                <div style="background:#15151e; padding:15px; border-radius:8px; border-top:4px solid #e10600;">
+                    <h4 style="margin:0; color:#e10600;">🤡 Mayor Patinazo</h4>
+                    <p style="font-size:0.9em; margin-top:10px;"><b>{j1} con {peor_j1['Entidad']}:</b><br>
+                    Predijo <b>{peor_j1['Pred_J1']}º</b> y acabó <b>{peor_j1['PosReal']}º</b> (desvío de {peor_j1['Abs_J1']} puestos).</p>
+                    <hr style="border-color:#333;">
+                    <p style="font-size:0.9em; margin:0;"><b>{j2} con {peor_j2['Entidad']}:</b><br>
+                    Predijo <b>{peor_j2['Pred_J2']}º</b> y acabó <b>{peor_j2['PosReal']}º</b> (desvío de {peor_j2['Abs_J2']} puestos).</p>
+                </div>
+                """, unsafe_allow_html=True)
+
+            with c_p3:
+                # Comprobar escudería favorita de Usuarios
+                df_u_info = leer_datos("Usuarios")
+                def texto_fanboy(usuario):
+                    row_u = df_u_info[df_u_info['Usuario'] == usuario]
+                    if row_u.empty or 'Equipo' not in row_u.columns:
+                        return f"<b>{usuario}:</b> Sin equipo asignado."
+                    fav = row_u.iloc[0]['Equipo']
+                    fila_eq = df_comp_equipos[df_comp_equipos['NombreLimpio'] == fav]
+                    if fila_eq.empty:
+                        return f"<b>{usuario} ({fav}):</b> Datos no disponibles."
+                    r_eq = fila_eq.iloc[0]
+                    veredicto = "Clavado 🎯" if r_eq['Diff_J1' if usuario == j1 else 'Diff_J2'] == 0 else (
+                        "Muy optimista ❤️" if (r_eq['Diff_J1' if usuario == j1 else 'Diff_J2']) < 0 else "Pesimista 🛡️"
+                    )
+                    pred_u = r_eq['Pred_J1' if usuario == j1 else 'Pred_J2']
+                    return f"<b>{usuario} ({fav}):</b> Predijo <b>{pred_u}º</b> vs Real <b>{r_eq['PosReal']}º</b> → <i>{veredicto}</i>"
+
+                st.markdown(f"""
+                <div style="background:#15151e; padding:15px; border-radius:8px; border-top:4px solid #FFD700;">
+                    <h4 style="margin:0; color:#FFD700;">❤️ Test del Fanboy</h4>
+                    <p style="font-size:0.9em; margin-top:10px;">{texto_fanboy(j1)}</p>
+                    <hr style="border-color:#333;">
+                    <p style="font-size:0.9em; margin:0;">{texto_fanboy(j2)}</p>
+                </div>
+                """, unsafe_allow_html=True)
+
+            st.divider()
+
+            # --- 3. GRÁFICO DE DESVIACIÓN POR PILOTO ---
+            st.subheader("📉 Gráfico de Desviación (0 = Acierto Exacto)")
+            st.caption("Barras hacia arriba (+): el piloto superó la expectativa. Barras hacia abajo (-): el piloto decepcionó respecto a la apuesta.")
+            chart_df = df_comp_pilotos.set_index("NombreLimpio")[["Diff_J1", "Diff_J2"]].rename(
+                columns={"Diff_J1": f"Desvío {j1}", "Diff_J2": f"Desvío {j2}"}
+            )
+            st.bar_chart(chart_df, height=320)
+
+            st.divider()
+
+            # --- 4. TABLAS CARA A CARA DETALLADAS ---
+            def formatear_tabla_duelo(df_in):
+                def fmt_celda(pred, diff):
+                    if diff == 0:
+                        return f"{pred}º (✅ 0)"
+                    elif diff > 0:
+                        return f"{pred}º (▲ +{diff})"
+                    else:
+                        return f"{pred}º (▼ {diff})"
+
+                tabla = pd.DataFrame({
+                    "Real": df_in["PosReal"].apply(lambda x: f"{x}º"),
+                    "Piloto / Equipo": df_in["Entidad"],
+                    f"Apuesta {j1}": [fmt_celda(p, d) for p, d in zip(df_in["Pred_J1"], df_in["Diff_J1"])],
+                    f"Apuesta {j2}": [fmt_celda(p, d) for p, d in zip(df_in["Pred_J2"], df_in["Diff_J2"])],
+                    "Ganador Fila": df_in["Duelo"]
+                })
+                return tabla
+
+            sub_p, sub_e = st.tabs(["👤 Parrilla de Pilotos (22)", "🏎️ Mundial de Constructores (11)"])
+            with sub_p:
+                st.dataframe(formatear_tabla_duelo(df_comp_pilotos), use_container_width=True, hide_index=True)
+            with sub_e:
+                st.dataframe(formatear_tabla_duelo(df_comp_equipos), use_container_width=True, hide_index=True)
