@@ -748,25 +748,33 @@ else:
 
             with c_p1:
                 st.markdown(f"""
-                <div style="background:#15151e; padding:15px; border-radius:8px; border-top:4px solid #00ff00;">
-                    <h4 style="margin:0; color:#00ff00;">🔮 Golpe Maestro</h4>
-                    <p style="font-size:0.9em; margin-top:10px;"><b>{j1} con {vis_j1['Entidad']}:</b><br>
-                    Lo puso <b>{vis_j1['Pred_J1']}º</b> (Real: {vis_j1['PosReal']}º), mientras {j2} lo puso {vis_j1['Pred_J2']}º.</p>
-                    <hr style="border-color:#333;">
-                    <p style="font-size:0.9em; margin:0;"><b>{j2} con {vis_j2['Entidad']}:</b><br>
-                    Lo puso <b>{vis_j2['Pred_J2']}º</b> (Real: {vis_j2['PosReal']}º), mientras {j1} lo puso {vis_j2['Pred_J1']}º.</p>
+                <div style="background:#15151e; padding:18px; border-radius:8px; border-top:4px solid #22C55E; color:#9CA3AF;">
+                    <h4 style="margin:0; color:#4ADE80 !important;">🔮 Golpe Maestro</h4>
+                    <p style="font-size:0.92em; margin-top:12px; color:#9CA3AF;">
+                        <b style="color:#F3F4F6;">{j1} con {vis_j1['Entidad']}:</b><br>
+                        Lo puso <b style="color:#F3F4F6;">{vis_j1['Pred_J1']}º</b> (Real: {vis_j1['PosReal']}º), mientras {j2} lo puso {vis_j1['Pred_J2']}º.
+                    </p>
+                    <hr style="border-color:#2D2D3A; margin:12px 0;">
+                    <p style="font-size:0.92em; margin:0; color:#9CA3AF;">
+                        <b style="color:#F3F4F6;">{j2} con {vis_j2['Entidad']}:</b><br>
+                        Lo puso <b style="color:#F3F4F6;">{vis_j2['Pred_J2']}º</b> (Real: {vis_j2['PosReal']}º), mientras {j1} lo puso {vis_j2['Pred_J1']}º.
+                    </p>
                 </div>
                 """, unsafe_allow_html=True)
 
             with c_p2:
                 st.markdown(f"""
-                <div style="background:#15151e; padding:15px; border-radius:8px; border-top:4px solid #e10600;">
-                    <h4 style="margin:0; color:#e10600;">🤡 Mayor Patinazo</h4>
-                    <p style="font-size:0.9em; margin-top:10px;"><b>{j1} con {peor_j1['Entidad']}:</b><br>
-                    Predijo <b>{peor_j1['Pred_J1']}º</b> y acabó <b>{peor_j1['PosReal']}º</b> (desvío de {peor_j1['Abs_J1']} puestos).</p>
-                    <hr style="border-color:#333;">
-                    <p style="font-size:0.9em; margin:0;"><b>{j2} con {peor_j2['Entidad']}:</b><br>
-                    Predijo <b>{peor_j2['Pred_J2']}º</b> y acabó <b>{peor_j2['PosReal']}º</b> (desvío de {peor_j2['Abs_J2']} puestos).</p>
+                <div style="background:#15151e; padding:18px; border-radius:8px; border-top:4px solid #EF4444; color:#9CA3AF;">
+                    <h4 style="margin:0; color:#F87171 !important;">🤡 Mayor Patinazo</h4>
+                    <p style="font-size:0.92em; margin-top:12px; color:#9CA3AF;">
+                        <b style="color:#F3F4F6;">{j1} con {peor_j1['Entidad']}:</b><br>
+                        Predijo <b style="color:#F3F4F6;">{peor_j1['Pred_J1']}º</b> y acabó <b style="color:#F3F4F6;">{peor_j1['PosReal']}º</b> (desvío de {peor_j1['Abs_J1']} puestos).
+                    </p>
+                    <hr style="border-color:#2D2D3A; margin:12px 0;">
+                    <p style="font-size:0.92em; margin:0; color:#9CA3AF;">
+                        <b style="color:#F3F4F6;">{j2} con {peor_j2['Entidad']}:</b><br>
+                        Predijo <b style="color:#F3F4F6;">{peor_j2['Pred_J2']}º</b> y acabó <b style="color:#F3F4F6;">{peor_j2['PosReal']}º</b> (desvío de {peor_j2['Abs_J2']} puestos).
+                    </p>
                 </div>
                 """, unsafe_allow_html=True)
 
@@ -776,28 +784,26 @@ else:
                 def texto_fanboy(usuario):
                     row_u = df_u_info[df_u_info['Usuario'] == usuario]
                     if row_u.empty or 'Equipo' not in row_u.columns:
-                        return f"<b>{usuario}:</b> Sin equipo asignado."
+                        return f"<b style='color:#F3F4F6;'>{usuario}:</b> Sin equipo asignado."
                     fav = row_u.iloc[0]['Equipo']
                     fila_eq = df_comp_equipos[df_comp_equipos['NombreLimpio'] == fav]
                     if fila_eq.empty:
-                        return f"<b>{usuario} ({fav}):</b> Datos no disponibles."
+                        return f"<b style='color:#F3F4F6;'>{usuario} ({fav}):</b> Datos no disponibles."
                     r_eq = fila_eq.iloc[0]
                     veredicto = "Clavado 🎯" if r_eq['Diff_J1' if usuario == j1 else 'Diff_J2'] == 0 else (
                         "Muy optimista ❤️" if (r_eq['Diff_J1' if usuario == j1 else 'Diff_J2']) < 0 else "Pesimista 🛡️"
                     )
                     pred_u = r_eq['Pred_J1' if usuario == j1 else 'Pred_J2']
-                    return f"<b>{usuario} ({fav}):</b> Predijo <b>{pred_u}º</b> vs Real <b>{r_eq['PosReal']}º</b> → <i>{veredicto}</i>"
+                    return f"<b style='color:#F3F4F6;'>{usuario} ({fav}):</b> Predijo <b style='color:#F3F4F6;'>{pred_u}º</b> vs Real <b style='color:#F3F4F6;'>{r_eq['PosReal']}º</b> → <i style='color:#E5E7EB;'>{veredicto}</i>"
 
                 st.markdown(f"""
-                <div style="background:#15151e; padding:15px; border-radius:8px; border-top:4px solid #FFD700;">
-                    <h4 style="margin:0; color:#FFD700;">❤️ Test del Fanboy</h4>
-                    <p style="font-size:0.9em; margin-top:10px;">{texto_fanboy(j1)}</p>
-                    <hr style="border-color:#333;">
-                    <p style="font-size:0.9em; margin:0;">{texto_fanboy(j2)}</p>
+                <div style="background:#15151e; padding:18px; border-radius:8px; border-top:4px solid #FACC15; color:#9CA3AF;">
+                    <h4 style="margin:0; color:#FDE047 !important;">❤️ Test del Fanboy</h4>
+                    <p style="font-size:0.92em; margin-top:12px; color:#9CA3AF;">{texto_fanboy(j1)}</p>
+                    <hr style="border-color:#2D2D3A; margin:12px 0;">
+                    <p style="font-size:0.92em; margin:0; color:#9CA3AF;">{texto_fanboy(j2)}</p>
                 </div>
                 """, unsafe_allow_html=True)
-
-            st.divider()
 
             # --- 3. GRÁFICO DE DESVIACIÓN POR PILOTO ---
             st.subheader("📉 Gráfico de Desviación (0 = Acierto Exacto)")
