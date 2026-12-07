@@ -145,6 +145,28 @@ def calcular_puntos_mundial(u_preds_temp, mundial_results):
 
     return pts
 
+def calcular_desviacion_mundial(u_preds_temp, mundial_results):
+    if u_preds_temp.empty or mundial_results.empty:
+        return None
+    
+    # Diccionario con la posición real: {'Verstappen': 1, 'McLaren': 1, ...}
+    mapa_real = {r['Valor']: int(r['Variable'][1:]) for _, r in mundial_results.iterrows()}
+    
+    desv_pilotos = 0
+    desv_equipos = 0
+    
+    for _, row in u_preds_temp.iterrows():
+        var, val_p = row['Variable'], row['Valor']
+        pos_pred = int(var[1:])
+        if val_p in mapa_real:
+            diff = abs(pos_pred - mapa_real[val_p])
+            if var.startswith('P'):
+                desv_pilotos += diff
+            elif var.startswith('E'):
+                desv_equipos += diff
+                
+    return {"Pilotos": desv_pilotos, "Equipos": desv_equipos, "Total": desv_pilotos + desv_equipos}
+
 def get_idx_emoji(pilot_name):
     if pilot_name == "- Seleccionar -":
         return 0
@@ -359,7 +381,7 @@ else:
             </style>
         """, unsafe_allow_html=True)
 
-        subtab_gen, subtab_gp = st.tabs(["🌎 CLASIFICACIÓN MUNDIAL", "🏁 RACE CONTROL"])
+        subtab_gen, subtab_gp, subtab_desv = st.tabs(["🌎 CLASIFICACIÓN MUNDIAL", "🏁 RACE CONTROL", "🎯 DESVIACIÓN MUNDIAL"])
 
         # --- LÓGICA DE DATOS ---
         df_users_ranking = leer_datos("Usuarios")
@@ -459,6 +481,47 @@ else:
                             </div>
                         </div>
                     """, unsafe_allow_html=True)
+        # --- SUBPESTAÑA 3: DESVIACIÓN MUNDIAL (MENOS ES MEJOR) ---
+        with subtab_desv:
+            st.subheader("🎯 Ranking por Precisión (Menor desviación gana)")
+            st.caption("Suma de puestos de diferencia entre tu predicción y la clasificación real final (0 = pleno absoluto).")
+            
+            if df_r_mundial.empty:
+                st.info("📢 Aún no se han publicado los resultados finales del Mundial.")
+            else:
+                lista_desv = []
+                for u in participantes:
+                    res_d = calcular_desviacion_mundial(df_temp[df_temp['Usuario'] == u], df_r_mundial)
+                    if res_d is not None:
+                        lista_desv.append({"Piloto": u, **res_d})
+                
+                if not lista_desv:
+                    st.warning("No hay predicciones del Mundial registradas.")
+                else:
+                    # Ordenamos de MENOR a MAYOR desviación (ascending=True)
+                    df_desv = pd.DataFrame(lista_desv).sort_values("Total", ascending=True).reset_index(drop=True)
+                    
+                    for idx, r in df_desv.iterrows():
+                        team = get_team_info(r['Piloto'])
+                        pos = idx + 1
+                        medalla = "🥇" if pos == 1 else ("🥈" if pos == 2 else ("🥉" if pos == 3 else f"{pos}º"))
+                        
+                        st.markdown(f"""
+                            <div class="driver-card" style="border-left-color: {team['color']}; background: #0e0e12; margin: 8px 0;">
+                                <div style="display:flex; align-items:center; gap:15px; flex-grow:1;">
+                                    <span style="font-family:Orbitron; font-size:1.3em; width:40px;">{medalla}</span>
+                                    <img src="{team['logo']}" width="32">
+                                    <span style="font-weight:700; font-size:1.1em;">{r['Piloto']}</span>
+                                </div>
+                                <div class="telemetry-box" style="color:#9CA3AF; opacity:1;">
+                                    <span>Pilotos: <b style="color:#F3F4F6;">+{r['Pilotos']}</b></span>
+                                    <span>Equipos: <b style="color:#F3F4F6;">+{r['Equipos']}</b></span>
+                                </div>
+                                <div style="color:#38BDF8; font-weight:800; font-family:Orbitron; font-size:1.2em; width:110px; text-align:right;">
+                                    +{int(r['Total'])} POS
+                                </div>
+                            </div>
+                        """, unsafe_allow_html=True)
 
     with tab3:
         st.header("🏆 Mundial de Temporada")
