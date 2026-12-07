@@ -606,7 +606,7 @@ else:
         df_muro = df_p[df_p['GP'] == gp_sel].copy()
         if not df_muro.empty:
             # Creamos el pivote
-            df_piv = df_muro.pivot(index='Usuario', columns='Variable', values='Valor')
+            df_piv = df_muro.pivot_table(index='Usuario', columns='Variable', values='Valor', aggfunc='last')
             
             # Definimos el orden lógico de las columnas
             orden_columnas = (
